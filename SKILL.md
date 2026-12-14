@@ -22,6 +22,7 @@ metadata:
   openapi: https://api.cala.ai/openapi.json
   console: https://console.cala.ai/api-keys
   mcp: https://api.cala.ai/mcp/
+  mcp_v2: https://api.cala.ai/mcp/v2
   llms.txt: https://docs.cala.ai/llms.txt
 ---
 
@@ -33,11 +34,35 @@ This skill assumes the Cala tools are loaded (their schemas carry the params and
 
 ## Access
 
-**MCP (preferred):** connect to `https://api.cala.ai/mcp/` with your API key, then call the tools directly. If the Cala tools are not in your context, the server is not configured — **halt** and send the user to `https://docs.cala.ai/integrations/mcp`.
+**MCP (preferred):** each version has its own URL, same API key. A client gets **only** the tools of the URL it connects to.
 
-**REST (fallback):** base URL `https://api.cala.ai/v1`, header `X-API-KEY: <key>`. Endpoints mirror the tool names 1:1; spec at `https://api.cala.ai/openapi.json`. Get a key at `https://console.cala.ai/api-keys`.
+- **v2** — `https://api.cala.ai/mcp/v2` (better tools; prefer it): `ask`, `catalog_*`, `entity_query`, `entity_search`, `entity_lookup`.
+- **v1** — `https://api.cala.ai/mcp/`: `knowledge_*`, `entity_introspection`, `entity_retrieval`, `entity_search`, `entity_lookup`.
 
-## Pick the right tool
+Follow the section for the tools you have. With only v1, tell the user once they can add the v2 URL as a separate server. With neither, the server is not configured — **halt** and send the user to `https://docs.cala.ai/integrations/mcp`.
+
+**REST (fallback, v1):** base URL `https://api.cala.ai/v1`, header `X-API-KEY: <key>`. Endpoints mirror the v1 tool names 1:1; spec at `https://api.cala.ai/openapi.json`. Get a key at `https://console.cala.ai/api-keys`.
+
+## v2 tools — `https://api.cala.ai/mcp/v2`
+
+```
+Don't know the type or attribute names?  → catalog_namespaces → catalog_types (free)
+"Find all X where Y", exact conditions?  → entity_query
+Have a name, want the ID?                → entity_search
+Have an ID or LEI/CIK/…, want fields?    → entity_lookup
+Open-ended, or can't phrase as filters?  → ask (format: "structured" for a table)
+```
+
+- **Go structured.** `entity_query` / `entity_lookup` are cheaper and more predictable than `ask`. `ask` with `depth: "high"` adds web search — only when the standard answer is empty or thin.
+- **Schema first.** Use only attribute names from `catalog_types`; never guess them.
+- **IDs, not names.** Link attributes filter on entity IDs from `entity_search`. Strings are exact and case-sensitive.
+- **Filters choose entities, not links.** Selected links come back unfiltered unless the list object has its own `where`.
+- **Read lean.** `select` only what you need; batch `entity_lookup` (up to 100 IDs) instead of looping.
+- **Provenance.** Pass `with_sources: true` and carry source and date through.
+
+## v1 tools — `https://api.cala.ai/mcp/`
+
+### Pick the right tool
 
 ```
 Filter / list / "find all X where Y"?          → knowledge_query
@@ -51,7 +76,7 @@ Have a UUID, want specific fields/rels/metrics → entity_introspection → enti
 
 **Go structured.** `knowledge_query` and a projected `entity_retrieval` cost far fewer tokens and behave more predictably than `knowledge_search`. When you know the shape of the answer, take the structured path; reach for `knowledge_search` only for genuinely open-ended questions.
 
-## `knowledge_query` — structured filter
+### `knowledge_query` — structured filter
 
 A dot-notation query language. Read each `.` as one **hop** across the graph: `OpenAI.founded.year` hops the `founded` edge, then reads `year`. Natural variations in field names are interpreted, so write what you mean.
 
@@ -71,7 +96,7 @@ A dot-notation query language. Read each `.` as one **hop** across the graph: `O
 
 Returns `results` (rows) + `entities` (everything mentioned — locations, people, not 1:1 with rows). Feed entity UUIDs to `entity_retrieval` to go deeper.
 
-## Named entities — `entity_search` / `entity_lookup` → `entity_retrieval`
+### Named entities — `entity_search` / `entity_lookup` → `entity_retrieval`
 
 **Resolve a name to a seed entity** with `entity_search` (fuzzy name → UUID; each hit carries `name`, `entity_type`, `description` — use the description to pick).
 
@@ -90,7 +115,7 @@ From the seed UUID, `entity_retrieval` reads in two modes:
 
 Every property and relationship carries its **provenance** (`sources`: name, document URL, date). Preserve it — pass source and date through when you present a fact.
 
-## `knowledge_search` — narrative answer with provenance
+### `knowledge_search` — narrative answer with provenance
 
 For open-ended questions. Returns `content` (markdown) plus the provenance chain:
 
@@ -105,5 +130,7 @@ On any failure, **halt** and surface it. Never silently fall back to web search,
 
 - **Unreachable** → halt; point to `https://console.cala.ai/api-keys` and `https://docs.cala.ai/integrations/mcp`.
 - **Timeout** (queries can take up to 180s; usually the host, not Cala) → retry the same call once, then halt: "raise the MCP client timeout to ~180s and retry."
-- **No data** → distinguish `{"results": [], "entities": []}` (no match / too ambiguous) from `{"results": [{"error": "...too complex..."}], "entities": null}` (too complex). Broaden or simplify, or switch to `knowledge_search`; if still empty, halt.
+- **No data (v1)** → distinguish `{"results": [], "entities": []}` (no match / too ambiguous) from `{"results": [{"error": "...too complex..."}], "entities": null}` (too complex). Broaden or simplify, or switch to `knowledge_search`; if still empty, halt.
+- **No data (v2)** → empty results mean no match; a structured `ask` row with an `error` column is a fallback, not data. Loosen filters or switch tools; if still empty, halt.
+- **Unknown name (v2)** → the error lists valid names: fix from it and retry once. `invalid_cursor` → restart from the first page.
 - **Rate-limited** (HTTP 429) → halt, surface, don't retry.
