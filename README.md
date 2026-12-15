@@ -69,8 +69,6 @@ For Claude Desktop and other clients:
 }
 ```
 
-Each version of the MCP has its own URL: v1 is `https://api.cala.ai/mcp/` (above), v2 is `https://api.cala.ai/mcp/v2`. A connection to one URL gives only that version's tools. For v2, which has better tools, add a server with the v2 URL and the same API key, using either config above. The skill covers both versions.
-
 Full setup guide: https://docs.cala.ai/integrations/mcp
 
 **REST API:**
@@ -81,18 +79,7 @@ Full spec: https://api.cala.ai/openapi.json
 
 ## Tools
 
-On the v2 server (`/mcp/v2`):
-
-| Tool | Use |
-|------|-----|
-| `ask` | Open-ended questions, answered as sourced prose or a table |
-| `catalog_namespaces` | Browse Entity Types by topic |
-| `catalog_types` | Identifiers and attributes of Entity Types |
-| `entity_search` | Fuzzy name → entity ID |
-| `entity_lookup` | Entity ID or identifier (LEI, CIK, …) → selected attributes, links and history |
-| `entity_query` | Find every entity of a type matching exact conditions |
-
-On the v1 server (`/mcp/`):
+Once connected, your agent has access to six tools:
 
 | Tool | Use |
 |------|-----|
