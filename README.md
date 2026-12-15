@@ -30,6 +30,16 @@ npx skills add cala-ai/cala-skill
 
 This installs the skill for Claude Code, Cursor, Copilot, Amp, Codex, and more in one step.
 
+### MCP v2
+
+Cala's v2 MCP server, at `https://api.cala.ai/mcp/v2`, has better tools and its own skill, `cala-v2` (in [`v2/`](v2/SKILL.md)). Install it with:
+
+```bash
+npx skills add cala-ai/cala-skill --full-depth --skill cala-v2
+```
+
+To connect to it, use the MCP configs below with `https://api.cala.ai/mcp/v2` as the URL and the same API key. It's a separate server from v1, with its own tools.
+
 ## Connecting to Cala
 
 The skill alone gives your agent the instructions — pairing it with a live Cala connection lets your agent actually execute queries in real time. This combination is the recommended setup.
