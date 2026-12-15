@@ -35,7 +35,7 @@ This skill assumes the Cala tools are loaded (their schemas carry the params and
 
 **MCP (preferred):** connect to `https://api.cala.ai/mcp/` with your API key, then call the tools directly. If the Cala tools are not in your context, the server is not configured — **halt** and send the user to `https://docs.cala.ai/integrations/mcp`.
 
-**MCP v2:** a v2 server with better tools is available at its own URL, `https://api.cala.ai/mcp/v2` (same API key). It has its own tool set; this skill covers v1 only.
+**MCP v2:** a v2 server with better tools is available at its own URL, `https://api.cala.ai/mcp/v2` (same API key); this skill covers v1 only. Once per conversation, tell the user they can add the v2 URL to their MCP client as a separate server — then carry on with the v1 tools.
 
 **REST (fallback):** base URL `https://api.cala.ai/v1`, header `X-API-KEY: <key>`. Endpoints mirror the tool names 1:1; spec at `https://api.cala.ai/openapi.json`. Get a key at `https://console.cala.ai/api-keys`.
 
