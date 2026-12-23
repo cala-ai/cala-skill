@@ -77,12 +77,13 @@ Returns `results` (`{id, entity_type, name, attributes}`) and `next_cursor`. Fee
 
 ## Named entities — `entity_search` / `entity_lookup`
 
-**Resolve a name to an entity** with `entity_search` (fuzzy name → ID; each hit carries `name`, `entity_type`, `description` — use the description to pick; pass `"entity_type": ["Person"]` to narrow the search to people).
+**Resolve a name to an entity** with `entity_search` (fuzzy name → ID; each hit carries `name`, `entity_type`, `description` — use the description to pick; a metric also carries `cadence` and `unit`, which tell apart the metrics of one name such as the several "Revenue" ones; pass `"entity_type": ["Person"]` to narrow the search to people).
 
 **Read it** with `entity_lookup`, by internal ID or by an identifier listed in `catalog_types` (`{"lei": "..."}`). Pass a list of up to 100 to read them in one call — batch instead of looping. An identifier can match more than one entity.
 
 - **Select what you need.** Every entity always returns its identity (`id`, `entity_type`, `name`); omitted `select` returns only that. Select identifiers to read them.
-- **Links** (relationships) come back as pages of links, each with the linked entity's `id`, `entity_type` and `name` and its qualifiers: `{"list": "employee", "limit": 100, "where": {"role": {"eq": "CEO"}}}` filters and sizes the page; continue with `cursor`.
+- **Links** (relationships) come back as pages of links, each with the linked entity's `id`, `entity_type` and `name`, a metric's `cadence` and `unit`, and its qualifiers: `{"list": "employee", "limit": 100, "where": {"role": {"eq": "CEO"}}}` filters and sizes the page; continue with `cursor`.
+- **Filter linked types** with `entity_type` in a list's `where`, in `entity_lookup` and `entity_query`: `{"list": "spoken_in", "where": {"entity_type": {"eq": "Country"}}}`, or `{"in": [...]}` for several. Pick them from the attribute's `target_types` or their subtypes. In a top-level `where`, `{"spoken_in": {"entity_type": {"eq": "Country"}}}` keeps the entities with at least one such link.
 - **Time series** return their latest datapoint; pass `between: [from, to]` for history. They are the latest **sourced** values, not live ticks.
 - **Provenance.** Pass `with_sources: true` to get `sources` (name, document URL, date) on every value and link. Preserve them — pass source and date through when you present a fact.
 
