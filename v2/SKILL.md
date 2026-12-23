@@ -16,7 +16,7 @@ description: >-
   this second, weather, scores), or facts already in context.
 compatibility: Requires a Cala API key (console.cala.ai/api-keys) and internet access.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   homepage: https://cala.ai
   docs: https://docs.cala.ai
   console: https://console.cala.ai/api-keys
@@ -59,30 +59,31 @@ Don't know which types or attributes exist?     → catalog_namespaces → catal
 
 ## `entity_query` — structured filter
 
-Finds every entity of one type (subtypes included) that matches **all** the `where` conditions.
+Finds every entity of one type (subtypes included) that matches **all** the `where` conditions. `where` is an object keyed by attribute name, the same shape as a list's `where` keyed by its attribute.
 
 - Operators: `eq` · `in` (any of a list) · `gt` `gte` `lt` `lte` for numbers and dates (`YYYY-MM-DD`). Strings, enums and links reject ranges.
 - **IDs, not names.** Link attributes filter on entity IDs — resolve names with `entity_search` first. An entity's own `name` filters with `eq` or `in`.
 - **Exact, case-sensitive.** `active` does not match `ACTIVE`; take enum values from `catalog_types`.
-- **Same link vs. any link.** Conditions inside one relationship object match the same link (`{"corporate_event": {"eq": "<id>", "role": {"eq": "ACQUIRER"}}}`); separate `where` entries can match different links.
+- **Same link vs. any link.** Conditions inside one relationship object match the same link (`{"corporate_event": {"eq": "<id>", "role": {"eq": "ACQUIRER"}}}`); to require links that may differ, give the attribute a list of objects (`{"employee": [{"role": {"eq": "CEO"}}, {"role": {"eq": "CTO"}}]}`).
 - **Filters choose entities, not links.** A selected link attribute returns its first links whether they matched or not. To return only matching links, give its list object its own `where`.
 - `select` picks the attributes that come back — omitted, none. Every result always carries its identity (`id`, `entity_type`, `name`) at the top level, whatever `select` asks. Results come in pages: pass `next_cursor` as `cursor` with the same `entity_type` and filters.
 
 ```
-{"entity_type": "Company", "where": [{"operational_status": {"eq": "ACTIVE"}}, {"industry": {"in": ["<industry ID>"]}}], "select": ["founding_date", "employee_count"]}
-{"entity_type": "Company", "where": [{"employee_count": {"gte": 100, "lt": 1000}}, {"founding_date": {"gte": "2020-01-01"}}], "limit": 20}
+{"entity_type": "Company", "where": {"operational_status": {"eq": "ACTIVE"}, "industry": {"in": ["<industry ID>"]}}, "select": ["founding_date", "employee_count"]}
+{"entity_type": "Company", "where": {"employee_count": {"gte": 100, "lt": 1000}, "founding_date": {"gte": "2020-01-01"}}, "limit": 20}
 ```
 
 Returns `results` (`{id, entity_type, name, attributes}`) and `next_cursor`. Feed IDs to `entity_lookup` to go deeper.
 
 ## Named entities — `entity_search` / `entity_lookup`
 
-**Resolve a name to an entity** with `entity_search` (fuzzy name → ID; each hit carries `name`, `entity_type`, `description` — use the description to pick; pass `"entity_type": ["Person"]` to narrow the search to people).
+**Resolve a name to an entity** with `entity_search` (fuzzy name → ID; each hit carries `name`, `entity_type`, `description` — use the description to pick; a metric also carries `cadence` and `unit`, which tell apart the metrics of one name such as the several "Revenue" ones; pass `"entity_type": ["Person"]` to narrow the search to people).
 
 **Read it** with `entity_lookup`, by internal ID or by an identifier listed in `catalog_types` (`{"lei": "..."}`). Pass a list of up to 100 to read them in one call — batch instead of looping. An identifier can match more than one entity.
 
 - **Select what you need.** Every entity always returns its identity (`id`, `entity_type`, `name`); omitted `select` returns only that. Select identifiers to read them.
-- **Links** (relationships) come back as pages of links, each with the linked entity's `id`, `entity_type` and `name` and its qualifiers: `{"list": "employee", "limit": 100, "where": {"role": {"eq": "CEO"}}}` filters and sizes the page; continue with `cursor`.
+- **Links** (relationships) come back as pages of links, each with the linked entity's `id`, `entity_type` and `name`, a metric's `cadence` and `unit`, and its qualifiers: `{"list": "employee", "limit": 100, "where": {"role": {"eq": "CEO"}}}` filters and sizes the page; continue with `cursor`.
+- **Filter linked types** with `entity_type` in a list's `where`, in `entity_lookup` and `entity_query`: `{"list": "spoken_in", "where": {"entity_type": {"eq": "Country"}}}`, or `{"in": [...]}` for several. Pick them from the attribute's `target_types` or their subtypes. In a top-level `where`, `{"spoken_in": {"entity_type": {"eq": "Country"}}}` keeps the entities with at least one such link.
 - **Time series** return their latest datapoint; pass `between: [from, to]` for history. They are the latest **sourced** values, not live ticks.
 - **Provenance.** Pass `with_sources: true` to get `sources` (name, document URL, date) on every value and link. Preserve them — pass source and date through when you present a fact.
 
